@@ -1,0 +1,8 @@
+{
+  "region": "eu-central-1",
+  "editors": ["you@example.com"],
+  "emailDomain": "example.com",
+  "emailFrom": "tree@example.com",
+  "domain": "tree.example.com",
+  "certificateArn": "arn:aws:acm:us-east-1:…"
+}

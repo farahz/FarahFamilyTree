@@ -3,9 +3,11 @@
 Family website with an interactive family tree, built from two GEDCOM files (two switchable datasets):
 `Farah Family 480.ged` (Arabic names, default) and `Farah-Family-799.ged` (English names).
 
-- **Static site** (plain HTML/CSS/JS, no build step) → hosted on GitHub Pages
-- **Supabase** (project `dmacifguvdyvpkgfgbcp`) → database + login for editors
-- Without a Supabase key the site runs in **read-only demo mode** from `data/family.json`
+**Live site:** https://tree.farahfamily.net
+
+- **Everybody can view the tree; only invited editors can change it.** Editors add children, edit details and delete people
+  after logging in. There is no sign-up. The first login asks for a password of their own, and a forgotten one is reset by email.
+- Without AWS settings (for example on your own computer) the site is a **read-only demo** from `www/data/`
 - **Show password**: the eye button in the sign-in form shows what was typed
 - **Phone friendly**: one-row header and tree toolbar (icon buttons, pinch to zoom), the tree opens at a
   readable zoom with the root at the screen edge, and person details slide up as a bottom sheet
@@ -15,75 +17,76 @@ Family website with an interactive family tree, built from two GEDCOM files (two
 - **Visitor statistics** with GoatCounter (no cookies): visits per page, countries, referrers and devices at
   https://farahfamily.goatcounter.com — local visits (localhost) are not counted
 
-## Structure
+## How it works
+
+- **Website:** plain HTML, CSS and JavaScript in `www/`, with no build step, in a private S3 bucket behind CloudFront.
+- **API:** one Lambda function behind API Gateway, under `/api` on the same address. Reading is public; every change needs a login.
+- **People:** a DynamoDB table that can be restored to any second of the last 35 days. A person with children can't be deleted.
+- **Logins:** Amazon Cognito. Only the emails in `deploy.config.json` get one.
+- **Photos:** read straight from `assets/photos/` in this GitHub repository, so adding one needs no deployment. The repository has to stay public.
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Home page: banner, about, statistics, origin line and main branches |
-| `tree.html` | Interactive tree: search, zoom/pan, details panel, add/edit/delete when signed in |
-| `js/config.js` | Supabase URL + anon key, and the list of datasets (table, JSON file, name language) |
-| `js/data.js` | Data loading, auth, search (Arabic-normalized), lineage helpers |
-| `js/ui.js` | Header login/logout, login modal, toasts |
-| `js/home.js`, `js/tree.js` | Page logic |
-| `js/gallery.js` | Home page photo slideshow + full-screen viewer for the images in `assets/photos/` |
-| `css/style.css` | All styles |
-| `assets/farah-family.jpg` | Home page banner (family photo collage) |
-| `assets/banner.svg` | Nazareth illustration in the history section, shown until photos are added |
+| `www/index.html`, `www/js/home.js` | Home page: banner, about, statistics, origin line and main branches |
+| `www/tree.html`, `www/js/tree.js` | Interactive tree: search, zoom/pan, details panel, add/edit/delete when signed in |
+| `www/js/config.js` | The list of datasets (JSON file, name language) and where the photos are |
+| `www/js/aws.js` | AWS settings; empty here, written by the deployment |
+| `www/js/data.js` | Data loading, sign-in, search (Arabic-normalized), lineage helpers |
+| `www/js/ui.js` | Header login/logout, login steps, toasts |
+| `www/js/gallery.js` | Home page photo slideshow and full-screen viewer |
 | `assets/photos/` | Family photos for the slideshow: upload images here on GitHub (see its README) |
-| `supabase/schema.sql` | Table + Row Level Security policies |
-| `supabase/seed.sql` | The 480 people from the GEDCOM file |
-| `supabase/003_persons_799.sql`, `seed-799.sql` | Table and data for the 799 dataset |
-| `tools/gedcom_to_data.py` | Regenerates `data/family.json` and `supabase/seed.sql` from a `.ged` file |
+| `server/` | The API: `api.ts` (requests), `store.ts` (database), `lambda.ts` (AWS entry point) |
+| `infra/` | The AWS setup (CDK) and the site's security policy |
+| `tools/import.mjs` | Puts people from a JSON file into the database |
+| `tools/gedcom_to_data.py` | Makes the JSON file from a `.ged` file |
+
+## Setup
+
+Node.js 24 or newer and the AWS CLI are needed.
+
+1. `npm install`
+2. Copy `deploy.config.example.json` to `deploy.config.json` (it stays out of Git) and fill it in. `emailDomain` must be verified in
+   Amazon SES in the same region (the Receipts app did that for `farahfamily.net`). `domain` and `certificateArn` can wait until the
+   certificate (in `us-east-1`) is issued.
+3. `npm run deploy`, then load the people: `AWS_PROFILE=receipts node tools/import.mjs 480 www/data/family.json --write`, and the same for `799`.
+
+**Add an editor:** add their email to the end of `editors` and deploy; they get an email with a temporary password, valid for 30 days.
+While the account is in the SES sandbox, their address must be confirmed in SES first. Without `domain` no logins are created.
+
+## Deploy
+
+```bash
+npm test && npm run check
+npx cdk diff --profile receipts     # nothing that holds data should be replaced or deleted
+npm run deploy
+```
 
 ## Run locally
 
 ```bash
-python -m http.server 8000
-# open http://localhost:8000
+npm start      # the read-only demo at http://127.0.0.1:8080
+npm test       # API and browser tests (Microsoft Edge)
 ```
-
-(Opening `index.html` by double-click will not work, because the browser blocks loading data from `file://`.)
-
-## Connect Supabase
-
-1. Dashboard → **SQL Editor** → run `supabase/schema.sql`, then `supabase/seed.sql`.
-2. Dashboard → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
-3. Dashboard → **Authentication → Users → Add user**: create an account (email + password) for each family editor.
-4. Dashboard → **Project Settings → API Keys**: copy the **anon / publishable** key into `js/config.js`.
-   This key is meant to be public; the RLS policies let everyone read and only signed-in users write.
-5. Authentication → **URL Configuration**: set Site URL to the GitHub Pages address.
-
-## Deploy to GitHub Pages
-
-Push to GitHub, then go to **Settings → Pages → Deploy from a branch → `main` / root**.
-The site will be at `https://<user>.github.io/<repo>/`.
-
-**Current page URL:** https://farahz.github.io/FarahFamilyTree/
 
 ## Datasets (480 / 799)
 
 A selector in the header switches between the datasets. The choice is remembered in the browser, and
-links can force it with `?tree=480` or `?tree=799`. Each dataset has its own Supabase table
-(`persons`, `persons_799`) and its own JSON copy for demo mode, so edits never mix.
-
-To enable the 799 dataset in Supabase, run in the SQL Editor, in this order:
-`supabase/003_persons_799.sql`, then `supabase/seed-799.sql`. Until then the site shows the bundled
-`data/family-799.json` read-only. To add another dataset, add an entry to `datasets` in `js/config.js`.
+links can force it with `?tree=480` or `?tree=799`. Each dataset is stored separately, so edits never mix.
+To add another, add it to `datasets` in `www/js/config.js` and to `TREES` in `server/store.ts`, deploy, and import its people.
 
 The 799 file has English names. In Arabic mode they are translated through the `AR_WORDS` table in
-`js/i18n.js` (unknown words stay in English). To give a person a specific Arabic spelling, set the
-"Name in Arabic" field in the edit form (column `name_ar`). The file also contains a few placeholder
+`www/js/i18n.js` (unknown words stay in English). To give a person a specific Arabic spelling, set the
+"Name in Arabic" field in the edit form. The file also contains a few placeholder
 people literally named "NAME"; they show as "بدون اسم" in Arabic.
 
 ## Arabic / English
 
 Every page has a language button in the header (`English` / `عربي`). The choice is remembered in the
-browser, and links can force it with `?lang=en` or `?lang=ar`. Interface text lives in `js/i18n.js`.
+browser, and links can force it with `?lang=en` or `?lang=ar`. Interface text lives in `www/js/i18n.js`.
 
 Names are shown in English through a built-in transliteration table (`NAME_WORDS` / `NAME_PHRASES`
-in `js/i18n.js`). To give a person a specific English spelling, run `supabase/002_name_en.sql` once.
-That adds a `name_en` column, and a "Name in English" field then appears in the add/edit form.
-A value saved there overrides the automatic transliteration.
+in `www/js/i18n.js`). To give a person a specific English spelling, fill in "Name in English" in the
+add/edit form; it overrides the automatic transliteration.
 
 ## Search tips
 
@@ -97,6 +100,12 @@ python tools/gedcom_to_data.py "Farah Family 480.ged"
 python tools/gedcom_to_data.py Farah-Family-799.ged 799 --strip-surname Farah
 ```
 
-The first rewrites `data/family.json` (demo data) and `supabase/seed.sql`; the second writes
-`data/family-799.json` and `supabase/seed-799.sql` (table `persons_799`). Note that the seed uses
-`on conflict do nothing`, so it only adds new IDs. Edits made on the website live in Supabase.
+These rewrite `www/data/family.json` and `www/data/family-799.json`. Then see what would be added to the live tree, and add it:
+
+```bash
+AWS_PROFILE=receipts node tools/import.mjs 480 www/data/family.json
+AWS_PROFILE=receipts node tools/import.mjs 480 www/data/family.json --write
+```
+
+Only new ids are added; people already in the live tree keep their details, unless you add `--update`. Compare the ids first:
+people added on the site get the next free numbers, which a new GEDCOM file may use for somebody else.

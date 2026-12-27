@@ -231,7 +231,7 @@
         <span class="chip">${L.t('n_descendants', { n: fmt(idx.descendantCount(p.id)) })}</span>
       </div>
       ${facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<dt>${L.t(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-      ${p.notes ? `<h3>${L.t('notes')}</h3><p style="white-space:pre-line;margin:0">${esc(p.notes)}</p>` : ''}
+      ${p.notes ? `<h3>${L.t('notes')}</h3><p class="notes">${esc(p.notes)}</p>` : ''}
       ${father ? `<h3>${L.t('father')}</h3>${personButtons([father])}` : ''}
       ${kids.length ? `<h3>${L.t('children_h', { n: fmt(kids.length) })}</h3>${personButtons(kids)}` : ''}
       ${siblings.length ? `<h3>${L.t('siblings_h', { n: fmt(siblings.length) })}</h3>${personButtons(siblings)}` : ''}

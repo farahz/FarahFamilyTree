@@ -26,54 +26,93 @@
   function openModal(id) { document.getElementById(id).classList.add('open'); }
   function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+  const EYE = '<svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/><path class="slash" d="M4 3l16 18"/></svg>';
+
   function injectLoginModal() {
     const wrap = document.createElement('div');
     wrap.className = 'modal-backdrop';
     wrap.id = 'login-modal';
-    wrap.innerHTML = `
-      <form class="modal" id="login-form">
-        <h2>${t('login_title')}</h2>
-        <p class="muted">${t('login_intro')}</p>
-        <div class="form-row"><label for="login-email">${t('email')}</label>
-          <input id="login-email" type="email" required autocomplete="email" dir="ltr"></div>
-        <div class="form-row"><label for="login-password">${t('password')}</label>
-          <div class="pass" dir="ltr"><input id="login-password" type="password" required autocomplete="current-password" dir="ltr">
-            <button type="button" id="login-show"><svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/><path class="slash" d="M4 3l16 18"/></svg></button></div></div>
-        <div class="form-error" id="login-error"></div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-ghost" data-close>${t('cancel')}</button>
-          <button type="submit" class="btn">${t('submit_login')}</button>
-        </div>
-      </form>`;
+    wrap.innerHTML = '<form class="modal" id="login-form"></form>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap || e.target.hasAttribute('data-close')) closeModal('login-modal');
     });
-    const showBtn = document.getElementById('login-show');
-    const showPassword = (on) => {
-      document.getElementById('login-password').type = on ? 'text' : 'password';
-      showBtn.classList.toggle('on', on);
-      showBtn.title = t(on ? 'hide_password' : 'show_password');
-      showBtn.setAttribute('aria-label', showBtn.title);
+  }
+
+  // One step of signing in. Fields are [id, label, input attributes]; `run` does the work; `link` is a second choice.
+  function loginStep(title, intro, fields, button, run, link) {
+    const form = document.getElementById('login-form');
+    form.innerHTML = `
+      <h2>${t(title)}</h2>
+      <p class="muted">${t(intro)}</p>
+      ${fields.map(([id, label, attrs]) => {
+        const input = `<input id="${id}" required dir="ltr" ${attrs}>`;
+        return `<div class="form-row"><label for="${id}">${t(label)}</label>${
+          attrs.includes('type="password"') ? `<div class="pass" dir="ltr">${input}<button type="button" data-eye>${EYE}</button></div>` : input}</div>`;
+      }).join('')}
+      ${link ? `<button type="button" class="link" id="login-link">${t(link[0])}</button>` : ''}
+      <div class="form-error" id="login-error" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" data-close>${t('cancel')}</button>
+        <button type="submit" class="btn">${t(button)}</button>
+      </div>`;
+    const eyes = [...form.querySelectorAll('[data-eye]')];
+    const reveal = (btn, on) => {
+      btn.previousElementSibling.type = on ? 'text' : 'password';
+      btn.classList.toggle('on', on);
+      btn.title = t(on ? 'hide_password' : 'show_password');
+      btn.setAttribute('aria-label', btn.title);
     };
-    showPassword(false);
-    showBtn.addEventListener('click', () => showPassword(!showBtn.classList.contains('on')));
-    wrap.querySelector('form').addEventListener('submit', async (e) => {
+    eyes.forEach((btn) => {
+      reveal(btn, false);
+      btn.onclick = () => reveal(btn, !btn.classList.contains('on'));
+    });
+    if (link) document.getElementById('login-link').onclick = link[1];
+    form.onsubmit = async (e) => {
       e.preventDefault();
-      showPassword(false); // so the browser still offers to save it as a password
+      eyes.forEach((btn) => reveal(btn, false)); // so the browser still offers to save it as a password
       const err = document.getElementById('login-error');
-      const btn = e.target.querySelector('button[type=submit]');
+      const btn = form.querySelector('button[type=submit]');
       err.textContent = '';
       btn.disabled = true;
       try {
-        await FD.auth.signIn(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value);
-        closeModal('login-modal');
-        toast(t('logged_in'));
+        await run((id) => document.getElementById(id).value);
       } catch (ex) {
-        err.textContent = ex.message === 'Invalid login credentials' ? t('bad_credentials') : ex.message;
+        err.textContent = ex.message;
       } finally {
         btn.disabled = false;
       }
+    };
+    const inputs = [...form.querySelectorAll('input')];
+    (inputs.find((i) => !i.value) || inputs[0]).focus();
+  }
+
+  const emailField = (value) => ['login-email', 'email', `type="email" autocomplete="username" value="${esc(value)}"`];
+  const newPassword = ['login-new', 'new_password', 'type="password" autocomplete="new-password" minlength="10"'];
+  function signedIn() {
+    closeModal('login-modal');
+    toast(t('logged_in'));
+  }
+
+  function loginForm(address = '') {
+    loginStep('login_title', 'login_intro', [emailField(address), ['login-password', 'password', 'type="password" autocomplete="current-password"']], 'submit_login', async (val) => {
+      const setPassword = await FD.auth.signIn(val('login-email').trim(), val('login-password'));
+      if (!setPassword) return signedIn();
+      loginStep('new_password_title', 'new_password_intro', [newPassword], 'save', async (v) => {
+        await setPassword(v('login-new'));
+        signedIn();
+      });
+    }, ['forgot', () => forgotForm(document.getElementById('login-email').value)]);
+  }
+
+  function forgotForm(address) {
+    loginStep('forgot_title', 'forgot_intro', [emailField(address)], 'send_code', async (val) => {
+      const email = val('login-email').trim();
+      await FD.auth.forgot(email);
+      loginStep('forgot_title', 'code_sent', [['login-code', 'code', 'inputmode="numeric" autocomplete="one-time-code"'], newPassword], 'save', async (v) => {
+        await FD.auth.resetPassword(email, v('login-code'), v('login-new'));
+        signedIn();
+      });
     });
   }
 
@@ -96,7 +135,7 @@
       document.getElementById('login-btn').onclick = () => {
         if (!FD.live) return toast(t('demo_no_edit'));
         openModal('login-modal');
-        document.getElementById('login-email').focus();
+        loginForm();
       };
     }
     document.getElementById('lang-btn').onclick = window.I18N.switchLang;

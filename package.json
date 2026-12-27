@@ -1,0 +1,27 @@
+{
+  "name": "farah-family-tree",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test test/*.test.js",
+    "check": "tsc",
+    "deploy": "cdk deploy --profile receipts"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cloudformation": "3.1194.0",
+    "@aws-sdk/client-dynamodb": "3.1194.0",
+    "@aws-sdk/lib-dynamodb": "3.1194.0",
+    "@types/aws-lambda": "^8.10.165",
+    "@types/node": "^26.6.12",
+    "aws-cdk": "2.1151.0",
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.8.1",
+    "dynalite": "4.0.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "zod": "4.6.7"
+  }
+}

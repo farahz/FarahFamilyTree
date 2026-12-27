@@ -9,7 +9,7 @@
   const fig = document.querySelector('.about-figure');
   if (!fig) return;
 
-  const url = (f) => f.path.split('/').map(encodeURIComponent).join('/');
+  const url = (f) => f.download_url; // straight from GitHub, so a new photo needs no deployment
   const base = (name) => name.replace(/\.[^.]+$/, '');
   let photos;
   try {

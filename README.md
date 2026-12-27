@@ -6,6 +6,7 @@ Family website with an interactive family tree, built from two GEDCOM files (two
 - **Static site** (plain HTML/CSS/JS, no build step) → hosted on GitHub Pages
 - **Supabase** (project `dmacifguvdyvpkgfgbcp`) → database + login for editors
 - Without a Supabase key the site runs in **read-only demo mode** from `data/family.json`
+- **Show password**: the eye button in the sign-in form shows what was typed
 - **Phone friendly**: one-row header and tree toolbar (icon buttons, pinch to zoom), the tree opens at a
   readable zoom with the root at the screen edge, and person details slide up as a bottom sheet
 - **Photo slideshow** in the history section: every image uploaded to `assets/photos/` on GitHub is shown

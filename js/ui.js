@@ -37,7 +37,8 @@
         <div class="form-row"><label for="login-email">${t('email')}</label>
           <input id="login-email" type="email" required autocomplete="email" dir="ltr"></div>
         <div class="form-row"><label for="login-password">${t('password')}</label>
-          <input id="login-password" type="password" required autocomplete="current-password" dir="ltr"></div>
+          <div class="pass" dir="ltr"><input id="login-password" type="password" required autocomplete="current-password" dir="ltr">
+            <button type="button" id="login-show"><svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/><path class="slash" d="M4 3l16 18"/></svg></button></div></div>
         <div class="form-error" id="login-error"></div>
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close>${t('cancel')}</button>
@@ -48,8 +49,18 @@
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap || e.target.hasAttribute('data-close')) closeModal('login-modal');
     });
+    const showBtn = document.getElementById('login-show');
+    const showPassword = (on) => {
+      document.getElementById('login-password').type = on ? 'text' : 'password';
+      showBtn.classList.toggle('on', on);
+      showBtn.title = t(on ? 'hide_password' : 'show_password');
+      showBtn.setAttribute('aria-label', showBtn.title);
+    };
+    showPassword(false);
+    showBtn.addEventListener('click', () => showPassword(!showBtn.classList.contains('on')));
     wrap.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      showPassword(false); // so the browser still offers to save it as a password
       const err = document.getElementById('login-error');
       const btn = e.target.querySelector('button[type=submit]');
       err.textContent = '';

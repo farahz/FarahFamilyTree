@@ -324,6 +324,12 @@ body.tree-page { height: 100vh; height: 100dvh; display: flex; flex-direction: c
   width: 100%; border: 1px solid var(--stone-200); border-radius: 8px; padding: 9px 12px; font: inherit; background: var(--stone-50);
 }
 .form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: 2px solid var(--gold); border-color: transparent; background: #fff; }
+.pass { position: relative; }
+.form-row .pass input { min-height: 44px; padding-inline-end: 50px; }
+.pass input::-ms-reveal { display: none; } /* Edge has its own button */
+.pass button { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 46px; height: 100%; min-height: 44px; margin: 0; background: none; border: 0; border-radius: 8px; color: var(--ink-soft); cursor: pointer; display: grid; place-items: center; }
+.pass button:focus-visible { outline: 2px solid var(--gold); }
+.pass button:not(.on) .slash { display: none; }
 .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .form-error { color: var(--danger); font-size: 14px; min-height: 1.4em; }
